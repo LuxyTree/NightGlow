@@ -1,5 +1,7 @@
 # Nightglow
 
+**Live app: https://luxytree.github.io/NightGlow/**
+
 A calm night light for your phone. Soft colors, a lava-lamp glow, a sleep timer that fades everything out gently, and background sounds (rain, ocean, fan, brown/pink/white noise) to fall asleep to.
 
 It is an installable web app (PWA): open it in Safari, tap **Share → Add to Home Screen**, and it runs full screen like a regular app, works offline, and remembers your settings.
@@ -38,8 +40,8 @@ Then open http://localhost:8000. (Opening `index.html` directly also works, minu
 
 1. Create a free GitHub account and a new **public** repository named `nightglow`.
 2. On the repository page, choose **Add file → Upload files** and drag in everything from this folder (keep the `icons` folder).
-3. Go to **Settings → Pages**, set Source to **Deploy from a branch**, pick `main` and `/ (root)`, then Save.
-4. After a minute the app is live at `https://<your-username>.github.io/nightglow/`.
+3. Go to **Settings → Pages**, set Source to **Deploy from a branch**, pick `gh-pages` (or `main`) and `/ (root)`, then Save.
+4. After a minute the app is live at `https://<your-username>.github.io/<repo-name>/`.
 5. Open that link in Safari on your iPhone and tap **Share → Add to Home Screen**.
 
 When you change a file later, bump `VERSION` in `sw.js` so phones pick up the update.
