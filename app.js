@@ -6,7 +6,7 @@
   'use strict';
 
   // ---------- Settings (saved on the device) ----------
-  const DEFAULTS = { mode: 'lava', color: '#ff8a3d', brightness: 60, noise: 'off', volume: 45, timer: 0, fade: 120, fadeWhat: 'both' };
+  const DEFAULTS = { mode: 'lava', color: '#ff8a3d', brightness: 60, noise: 'off', volume: 45, timer: 0, fade: 120, fadeWhat: 'both', softness: 30, bg: 'auto' };
   const STORE_KEY = 'nightglow.settings.v1';
   const settings = { ...DEFAULTS, ...load() };
 
@@ -27,6 +27,15 @@
     { name: 'Ocean', hex: '#3da9ff' },
     { name: 'Mint', hex: '#4fe3b0' },
     { name: 'Moonlight', hex: '#fff1d6' },
+  ];
+
+  const BACKGROUNDS = [
+    { name: 'Auto (matches light)', hex: 'auto' },
+    { name: 'Black', hex: '#000000' },
+    { name: 'Midnight', hex: '#0b1233' },
+    { name: 'Plum', hex: '#24102e' },
+    { name: 'Forest', hex: '#0a2418' },
+    { name: 'Wine', hex: '#2e0c12' },
   ];
 
   // ---------- Elements ----------
@@ -88,12 +97,18 @@
       r2: Math.pow(b.r * (1 + 0.15 * Math.sin(t * 0.4 + b.phase)), 2),
     }));
     const [cr, cg, cb] = rgb;
+    const auto = settings.bg === 'auto';
+    const [bgR, bgG, bgB] = backgroundRgb(rgb);
+    // Softness widens the band where wax blends into the background.
+    const s = settings.softness / 100;
+    const edgeA = 0.98 - s * 0.4, edgeB = 1.02 + s * 0.6;
     let i = 0;
     for (let py = 0; py < H; py++) {
       const y = py / (H - 1);
       // Warm pools of wax resting at the bottom (and a little at the top).
       const pool = Math.exp((y - 1) * 14) * 1.3 + Math.exp(-y * 22) * 0.5;
-      const bgLevel = 0.05 + 0.12 * y;                  // lamp glows warmer near the base
+      const bgShade = auto ? 0.45 + 1.1 * y : 0.75 + 0.5 * y;  // lamp glows warmer near the base
+      const br = bgR * bgShade, bgG2 = bgG * bgShade, bb = bgB * bgShade;
       for (let px = 0; px < W; px++) {
         const x = px / (W - 1);
         let f = pool;
@@ -102,18 +117,44 @@
           const dy = (y - pos[k].y) * aspect;
           f += pos[k].r2 / (dx * dx + dy * dy + 1e-4);
         }
-        const wax = smooth(0.85, 1.2, f);
-        const glow = Math.min(1, f * 0.35) * 0.3;
-        const lvl = bgLevel + glow * (1 - wax) + wax * (0.75 + 0.25 * Math.min(1, f - 1));
-        d[i++] = cr * lvl; d[i++] = cg * lvl; d[i++] = cb * lvl; d[i++] = 255;
+        const wax = smooth(edgeA, edgeB, f);
+        const glow = Math.min(1, f * 0.35) * 0.3 * (1 - wax);
+        const lit = glow + wax * (0.75 + 0.25 * Math.min(1, f - 1));
+        const keep = 1 - wax;
+        d[i++] = br * keep + cr * lit; d[i++] = bgG2 * keep + cg * lit; d[i++] = bb * keep + cb * lit; d[i++] = 255;
       }
     }
     ctx2d.putImageData(img, 0, 0);
   }
 
+  function backgroundRgb(rgb) {
+    if (settings.bg === 'auto') return rgb.map((v) => v * 0.11);
+    return hexToRgb(settings.bg);
+  }
+
+  // Solid, Breathe and Candle: the light fills the screen, and softness lets it
+  // fade out toward the background color at the edges (0 = completely solid).
   function drawSolid(rgb) {
-    ctx2d.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+    const css = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+    const s = settings.softness / 100;
+    if (s <= 0.001) {
+      ctx2d.fillStyle = css(rgb);
+      ctx2d.fillRect(0, 0, GRID_W, GRID_H);
+      return;
+    }
+    const bg = backgroundRgb(rgb);
+    const cx = GRID_W / 2, cy = GRID_H / 2;
+    const r = Math.hypot(cx, cy) * 0.95;
+    const g = ctx2d.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, css(rgb));
+    g.addColorStop(Math.max(0, 1 - s) * 0.85, css(rgb));
+    g.addColorStop(1, css(bg));
+    ctx2d.fillStyle = g;
     ctx2d.fillRect(0, 0, GRID_W, GRID_H);
+  }
+
+  function applySoftnessBlur() {
+    canvas.style.filter = `blur(${(2 + settings.softness * 0.16).toFixed(1)}px)`;
   }
 
   // Smoothed random flicker for the candle effect.
@@ -157,13 +198,10 @@
   // the color currently showing along the bottom edge, which hides that black bar.
   let lastEdge = '';
   function paintEdges(rgb, level) {
-    let r = rgb[0], g = rgb[1], b = rgb[2];
-    if (settings.mode === 'lava' && img) {
-      const d = img.data, row = (GRID_H - 1) * GRID_W * 4;
-      r = g = b = 0;
-      for (let x = 0; x < GRID_W; x++) { r += d[row + x * 4]; g += d[row + x * 4 + 1]; b += d[row + x * 4 + 2]; }
-      r /= GRID_W; g /= GRID_W; b /= GRID_W;
-    }
+    let r = 0, g = 0, b = 0;
+    const row = ctx2d.getImageData(0, GRID_H - 1, GRID_W, 1).data;
+    for (let x = 0; x < GRID_W; x++) { r += row[x * 4]; g += row[x * 4 + 1]; b += row[x * 4 + 2]; }
+    r /= GRID_W; g /= GRID_W; b /= GRID_W;
     const c = `rgb(${Math.round(r * level)},${Math.round(g * level)},${Math.round(b * level)})`;
     if (c === lastEdge) return;
     lastEdge = c;
@@ -459,6 +497,38 @@
     return `${what} will slowly fade over the last ${len}, then both turn off when the timer ends.`;
   }
 
+  function buildBackgrounds() {
+    const wrap = $('bgSwatches');
+    BACKGROUNDS.forEach((c) => {
+      const b = document.createElement('button');
+      b.className = 'swatch small' + (c.hex === 'auto' ? ' auto' : '');
+      if (c.hex !== 'auto') b.style.background = c.hex;
+      b.dataset.bg = c.hex; b.setAttribute('aria-label', c.name); b.title = c.name; b.setAttribute('role', 'radio');
+      if (c.hex === 'auto') b.textContent = 'A';
+      wrap.appendChild(b);
+    });
+    const custom = document.createElement('label');
+    custom.className = 'swatch small custom'; custom.title = 'Custom background';
+    custom.innerHTML = '<input type="color" aria-label="Custom background color"><span class="dot"></span>';
+    wrap.appendChild(custom);
+    const picker = custom.querySelector('input');
+    picker.value = settings.bg === 'auto' ? '#101010' : settings.bg;
+    picker.addEventListener('input', () => { settings.bg = picker.value; save(); syncBackground(); });
+  }
+
+  function syncBackground() {
+    const wrap = $('bgSwatches');
+    let matched = false;
+    wrap.querySelectorAll('[data-bg]').forEach((s) => {
+      const on = s.dataset.bg.toLowerCase() === settings.bg.toLowerCase();
+      matched = matched || on;
+      s.setAttribute('aria-checked', String(on));
+    });
+    const custom = wrap.querySelector('.custom');
+    custom.setAttribute('aria-checked', String(!matched));
+    custom.style.setProperty('--custom', settings.bg === 'auto' ? 'transparent' : settings.bg);
+  }
+
   function syncUI() {
     setChecked($('modeSeg'), 'data-mode', settings.mode);
     setChecked($('noiseSeg'), 'data-noise', settings.noise);
@@ -467,6 +537,8 @@
     setChecked($('fadeWhatSeg'), 'data-fadewhat', settings.fadeWhat);
     $('fadeWhatSeg').classList.toggle('dim', settings.fade === 0);
     $('fadeNote').textContent = fadeNote();
+    $('softness').value = settings.softness; $('softnessOut').textContent = settings.softness + '%';
+    syncBackground();
     $('brightness').value = settings.brightness; $('brightnessOut').textContent = settings.brightness + '%';
     $('volume').value = settings.volume; $('volumeOut').textContent = settings.volume + '%';
     setColor(settings.color);
@@ -503,6 +575,13 @@
     $('swatches').addEventListener('click', (e) => {
       const c = e.target.dataset && e.target.dataset.color; if (c) setColor(c);
     });
+    $('softness').addEventListener('input', (e) => {
+      settings.softness = Number(e.target.value); $('softnessOut').textContent = settings.softness + '%';
+      applySoftnessBlur(); save();
+    });
+    $('bgSwatches').addEventListener('click', (e) => {
+      const c = e.target.dataset && e.target.dataset.bg; if (c) { settings.bg = c; save(); syncBackground(); }
+    });
     $('brightness').addEventListener('input', (e) => {
       settings.brightness = Number(e.target.value); $('brightnessOut').textContent = settings.brightness + '%'; save();
     });
@@ -525,6 +604,8 @@
   panel.classList.add('hidden');
   resize();
   buildSwatches();
+  buildBackgrounds();
+  applySoftnessBlur();
   syncUI();
   wire();
   updateWakeStatus();

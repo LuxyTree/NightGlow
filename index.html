@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -54,6 +54,14 @@
         <input id="brightness" type="range" min="2" max="100" step="1">
         <output id="brightnessOut"></output>
       </label>
+      <label class="slider">
+        <span>Glow fade</span>
+        <input id="softness" type="range" min="0" max="100" step="1" aria-describedby="softnessHelp">
+        <output id="softnessOut"></output>
+      </label>
+      <div class="sub" id="softnessHelp">How softly the light fades into the background. 0% is crisp and solid.</div>
+      <div class="sub">Background</div>
+      <div class="swatches" id="bgSwatches" role="radiogroup" aria-label="Background color"></div>
     </div>
 
     <div class="group">
@@ -104,6 +112,6 @@
     <button id="hideBtn" class="ghost">Hide controls</button>
   </section>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
