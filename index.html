@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -85,6 +85,11 @@
           <input id="lavaSpeed" type="range" min="10" max="300" step="5">
           <output id="lavaSpeedOut"></output>
         </label>
+        <label class="slider">
+          <span>Edge pools</span>
+          <input id="lavaPools" type="range" min="0" max="100" step="5">
+          <output id="lavaPoolsOut"></output>
+        </label>
         <div class="sub">Lava background</div>
         <div class="swatches" id="bgSwatches" role="radiogroup" aria-label="Lava background color"></div>
       </div>
@@ -96,6 +101,9 @@
         <button data-noise="off">Off</button>
         <button data-noise="rain">Rain</button>
         <button data-noise="ocean">Ocean</button>
+        <button data-noise="storm">Storm</button>
+        <button data-noise="campfire">Campfire</button>
+        <button data-noise="lava">Lava</button>
         <button data-noise="fan">Fan</button>
         <button data-noise="brown">Brown</button>
         <button data-noise="pink">Pink</button>
@@ -138,6 +146,6 @@
     <button id="hideBtn" class="ghost">Hide controls</button>
   </section>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

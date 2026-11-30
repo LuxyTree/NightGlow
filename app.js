@@ -7,14 +7,14 @@
 
   // ---------- Settings (saved on the device) ----------
   const DEFAULTS = { mode: 'lava', color: '#ff8a3d', brightness: 60, noise: 'off', volume: 45, timer: 0, fade: 120, fadeWhat: 'both', bg: 'auto',
-    lavaPreset: 'classic', lavaStyle: 'classic', lavaCount: 7, lavaSize: 100, lavaSpeed: 100 };
+    lavaPreset: 'classic', lavaStyle: 'classic', lavaCount: 7, lavaSize: 100, lavaSpeed: 100, lavaPools: 0 };
 
   const LAVA_PRESETS = {
-    classic: { lavaStyle: 'classic', lavaCount: 7, lavaSize: 100, lavaSpeed: 100 },
-    calm:    { lavaStyle: 'float',   lavaCount: 4, lavaSize: 130, lavaSpeed: 45 },
-    bubbly:  { lavaStyle: 'bubbles', lavaCount: 12, lavaSize: 70, lavaSpeed: 140 },
-    giant:   { lavaStyle: 'classic', lavaCount: 3, lavaSize: 190, lavaSpeed: 40 },
-    galaxy:  { lavaStyle: 'orbit',   lavaCount: 9, lavaSize: 85, lavaSpeed: 80 },
+    classic: { lavaStyle: 'classic', lavaCount: 7, lavaSize: 100, lavaSpeed: 100, lavaPools: 0 },
+    calm:    { lavaStyle: 'float',   lavaCount: 4, lavaSize: 130, lavaSpeed: 45, lavaPools: 0 },
+    bubbly:  { lavaStyle: 'bubbles', lavaCount: 12, lavaSize: 70, lavaSpeed: 140, lavaPools: 0 },
+    giant:   { lavaStyle: 'classic', lavaCount: 3, lavaSize: 190, lavaSpeed: 40, lavaPools: 0 },
+    galaxy:  { lavaStyle: 'orbit',   lavaCount: 9, lavaSize: 85, lavaSpeed: 80, lavaPools: 0 },
   };
   const STORE_KEY = 'nightglow.settings.v1';
   const settings = { ...DEFAULTS, ...load() };
@@ -145,15 +145,16 @@
     const W = GRID_W, H = GRID_H;
     const aspect = H / W;
     const pos = blobPositions(t, aspect);
-    const pools = settings.lavaStyle === 'classic' || settings.lavaStyle === 'bubbles';
-    const poolSize = Math.min(1.6, settings.lavaSize / 100);
+    // Optional wax pools resting along the bottom (and top) edges, 0 = none.
+    const poolAmt = settings.lavaPools / 100;
     const [cr, cg, cb] = rgb;
     const [bgR, bgG, bgB] = backgroundRgb(rgb);
     let i = 0;
     for (let py = 0; py < H; py++) {
       const y = py / (H - 1);
       // Warm pools of wax resting at the bottom (and a little at the top).
-      const pool = pools ? (Math.exp((y - 1) * 14) * 1.3 + (settings.lavaStyle === 'classic' ? Math.exp(-y * 22) * 0.5 : 0)) * poolSize : 0;
+      const ys = y * 1.2 - 0.1; // position on the visible screen (the canvas overhangs 10% top and bottom)
+      const pool = poolAmt > 0 ? (Math.exp((ys - 1) * 12) * 1.3 + Math.exp(-ys * 18) * 0.6) * poolAmt * 1.2 : 0;
       const br = bgR, bgG2 = bgG, bb = bgB;
       for (let px = 0; px < W; px++) {
         const x = px / (W - 1);
@@ -316,6 +317,19 @@
           const drift = d[len - 1] - d[0];
           for (let i = 0; i < len; i++) d[i] -= drift * (i / len);
         }
+        if (kind === 'crackle') { // fire crackles: tiny sharp pops, often in little clusters
+          let t = 0;
+          while (t < len - 4000) {
+            t += Math.floor(-Math.log(Math.random()) * ac.sampleRate / 7);
+            const cluster = Math.random() < 0.3 ? 2 + Math.floor(Math.random() * 4) : 1;
+            for (let c = 0; c < cluster && t < len - 4000; c++) {
+              const dur = 30 + Math.floor(Math.random() * 300);
+              const amp = 0.1 + Math.pow(Math.random(), 2.5) * 0.9;
+              for (let j = 0; j < dur; j++) d[t + j] += (Math.random() * 2 - 1) * amp * Math.exp(-j / (dur / 4));
+              t += 200 + Math.floor(Math.random() * 2500);
+            }
+          }
+        }
         if (kind === 'drops') { // scattered short bursts that sound like raindrops
           const count = seconds * 140;
           for (let n = 0; n < count; n++) {
@@ -344,8 +358,82 @@
     function gain(v) { const g = ac.createGain(); g.gain.value = v; return g; }
     function chain(...nodes) { for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]); return nodes[nodes.length - 1]; }
 
-    // Each recipe returns { out, stoppables }
+    // Repeats fn at random intervals between min and max seconds until cancelled.
+    function every(min, max, fn) {
+      let id = 0, live = true;
+      const next = () => { if (!live) return; fn(); id = setTimeout(next, (min + Math.random() * (max - min)) * 1000); };
+      id = setTimeout(next, (min * 0.3 + Math.random() * min) * 1000);
+      return () => { live = false; clearTimeout(id); };
+    }
+
+    // A deep "bloop": a low tone that bends upward, like a bubble bursting in thick lava.
+    function bloop(out) {
+      const t = ac.currentTime + 0.02;
+      const f0 = 55 + Math.random() * 60;
+      const o = ac.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f0 * (2.2 + Math.random() * 1.5), t + 0.09 + Math.random() * 0.08);
+      const g = gain(0);
+      const peak = 0.35 + Math.random() * 0.45;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.28 + Math.random() * 0.2);
+      chain(o, filter('lowpass', 700), g, out);
+      o.start(t); o.stop(t + 0.6);
+      // a soft wet pop as the bubble breaks
+      const n = ac.createBufferSource(); n.buffer = cache.white || (cache.white = buffer('white'));
+      const ng = gain(0);
+      const tp = t + 0.08 + Math.random() * 0.06;
+      ng.gain.setValueAtTime(0, tp); ng.gain.linearRampToValueAtTime(peak * 0.25, tp + 0.005);
+      ng.gain.exponentialRampToValueAtTime(0.001, tp + 0.06);
+      chain(n, filter('bandpass', 500 + Math.random() * 500, 2), ng, out);
+      n.start(tp, Math.random() * 4); n.stop(tp + 0.1);
+    }
+
+    // A distant, gentle roll of thunder made from deep filtered noise.
+    function thunder(out) {
+      const t = ac.currentTime + 0.05;
+      const s = ac.createBufferSource(); s.buffer = cache.brown || (cache.brown = buffer('brown'));
+      const lp = filter('lowpass', 90 + Math.random() * 120);
+      const g = gain(0);
+      const rise = 0.6 + Math.random() * 1.8, hold = 0.5 + Math.random() * 2, fall = 4 + Math.random() * 5;
+      const peak = 0.9 + Math.random() * 0.9;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(peak, t + rise);
+      // a couple of rumbles within the roll
+      g.gain.linearRampToValueAtTime(peak * 0.6, t + rise + hold * 0.5);
+      g.gain.linearRampToValueAtTime(peak * 0.9, t + rise + hold);
+      g.gain.exponentialRampToValueAtTime(0.001, t + rise + hold + fall);
+      chain(s, lp, g, out);
+      s.start(t, Math.random() * 3); s.stop(t + rise + hold + fall + 0.2);
+    }
+
+    // Each recipe returns { out, stop: [nodes to stop], cancel?: fn that ends scheduled events }
     const recipes = {
+      campfire: () => {
+        const bed = source('brown'), hiss = source('pink'), crack = source('crackle'), out = gain(1);
+        chain(bed, filter('lowpass', 400), gain(0.55), out);               // low roar of the flames
+        chain(hiss, filter('bandpass', 1800, 0.7), gain(0.06), out);       // soft hiss
+        chain(crack, filter('highpass', 700), filter('lowpass', 7000), gain(0.55), out); // crackles
+        return { out, stop: [bed, hiss, crack] };
+      },
+      lava: () => {
+        const bed = source('brown'), out = gain(1);
+        chain(bed, filter('lowpass', 160), gain(0.8), out);                // deep molten rumble
+        const cancel = every(0.25, 1.6, () => { bloop(out); if (Math.random() < 0.35) setTimeout(() => bloop(out), 120 + Math.random() * 200); });
+        return { out, stop: [bed], cancel };
+      },
+      storm: () => {
+        const bed = source('pink'), drops = source('drops'), wind = source('brown'), out = gain(1);
+        chain(bed, filter('highpass', 300), filter('lowpass', 5000), gain(0.5), out);
+        chain(drops, filter('highpass', 1200), filter('lowpass', 5500), gain(0.2), out);
+        const windLp = filter('lowpass', 350);
+        const lfo = ac.createOscillator(); lfo.frequency.value = 0.05;
+        const lfoAmt = gain(150); chain(lfo, lfoAmt); lfoAmt.connect(windLp.frequency);
+        chain(wind, windLp, gain(0.35), out);
+        const cancel = every(18, 45, () => thunder(out));
+        return { out, stop: [bed, drops, wind, lfo], cancel };
+      },
       white: () => { const s = source('white'); return { out: chain(s, filter('lowpass', 8000), gain(0.55)), stop: [s] }; },
       pink: () => { const s = source('pink'); return { out: chain(s, gain(0.9)), stop: [s] }; },
       brown: () => { const s = source('brown'); return { out: chain(s, gain(1.0)), stop: [s] }; },
@@ -390,6 +478,7 @@
     function stop() {
       if (!current || !ac) return;
       const old = current; current = null;
+      if (old.cancel) old.cancel();
       old.fader.gain.setTargetAtTime(0, ac.currentTime, 0.3);
       setTimeout(() => { old.stop.forEach((n) => { try { n.stop(); } catch { /* already stopped */ } }); old.fader.disconnect(); }, 1500);
     }
@@ -560,7 +649,7 @@
     $('lavaGroup').hidden = settings.mode !== 'lava';
     setChecked($('lavaPresetSeg'), 'data-preset', settings.lavaPreset);
     setChecked($('lavaStyleSeg'), 'data-style', settings.lavaStyle);
-    [['lavaCount', ''], ['lavaSize', '%'], ['lavaSpeed', '%']].forEach(([k, unit]) => {
+    [['lavaCount', ''], ['lavaSize', '%'], ['lavaSpeed', '%'], ['lavaPools', '%']].forEach(([k, unit]) => {
       $(k).value = settings[k]; $(k + 'Out').textContent = settings[k] + unit;
     });
     setChecked($('noiseSeg'), 'data-noise', settings.noise);
@@ -614,7 +703,7 @@
       const v = e.target.dataset.style; if (!v) return;
       settings.lavaStyle = v; settings.lavaPreset = ''; save(); syncUI();
     });
-    [['lavaCount', ''], ['lavaSize', '%'], ['lavaSpeed', '%']].forEach(([k, unit]) => {
+    [['lavaCount', ''], ['lavaSize', '%'], ['lavaSpeed', '%'], ['lavaPools', '%']].forEach(([k, unit]) => {
       $(k).addEventListener('input', (e) => {
         settings[k] = Number(e.target.value); $(k + 'Out').textContent = settings[k] + unit;
         settings.lavaPreset = ''; setChecked($('lavaPresetSeg'), 'data-preset', ''); save();
