@@ -11,7 +11,7 @@ It is an installable web app (PWA): open it in Safari, tap **Share → Add to Ho
 - **Light effects:** Solid, Lava (animated metaball lava lamp), Breathe (slow pulse), Candle (gentle flicker)
 - **Color:** 9 night-friendly presets, including a "Sleep red" that is easiest on your eyes, plus a custom color picker
 - **Brightness:** 2% to 100%, on top of the phone's own brightness
-- **Lava background:** pick the color behind the lava blobs
+- **Lava controls:** presets (Classic, Calm, Bubbly, Giant, Galaxy), movement styles (Rise & fall, Float, Bubbles, Orbit), blob count, size, speed and background color
 - **Sleep timer:** 15 min to 2 h. Optionally fade out the light, the sound, or both over the last 30 s to 10 min (or no fade). When it ends the screen goes black and the phone locks itself normally
 - **Gentle fade-in** every time the light turns on
 - **Background sound:** generated live with the Web Audio API, so there are no audio files and nothing to license

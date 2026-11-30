@@ -6,7 +6,16 @@
   'use strict';
 
   // ---------- Settings (saved on the device) ----------
-  const DEFAULTS = { mode: 'lava', color: '#ff8a3d', brightness: 60, noise: 'off', volume: 45, timer: 0, fade: 120, fadeWhat: 'both', bg: 'auto' };
+  const DEFAULTS = { mode: 'lava', color: '#ff8a3d', brightness: 60, noise: 'off', volume: 45, timer: 0, fade: 120, fadeWhat: 'both', bg: 'auto',
+    lavaPreset: 'classic', lavaStyle: 'classic', lavaCount: 7, lavaSize: 100, lavaSpeed: 100 };
+
+  const LAVA_PRESETS = {
+    classic: { lavaStyle: 'classic', lavaCount: 7, lavaSize: 100, lavaSpeed: 100 },
+    calm:    { lavaStyle: 'float',   lavaCount: 4, lavaSize: 130, lavaSpeed: 45 },
+    bubbly:  { lavaStyle: 'bubbles', lavaCount: 12, lavaSize: 70, lavaSpeed: 140 },
+    giant:   { lavaStyle: 'classic', lavaCount: 3, lavaSize: 190, lavaSpeed: 40 },
+    galaxy:  { lavaStyle: 'orbit',   lavaCount: 9, lavaSize: 85, lavaSpeed: 80 },
+  };
   const STORE_KEY = 'nightglow.settings.v1';
   const settings = { ...DEFAULTS, ...load() };
 
@@ -58,7 +67,7 @@
   // The scene is drawn into a tiny canvas and stretched + blurred by CSS.
   // That keeps CPU and battery use very low while giving soft, dreamy edges.
   // ======================================================================
-  const GRID_W = 180;
+  const GRID_W = 160;
   let GRID_H = 128;
   let img = null;
 
@@ -76,33 +85,75 @@
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
 
-  // Lava lamp blobs: each drifts up and down on its own slow cycle.
-  const blobs = Array.from({ length: 7 }, (_, i) => ({
-    x: 0.2 + 0.6 * ((i * 0.37) % 1),
+  // Lava lamp blobs. Each has its own fixed random-looking traits; settings choose
+  // how many are shown, how big they are, how fast they move and how they move.
+  const MAX_BLOBS = 16;
+  const blobs = Array.from({ length: MAX_BLOBS }, (_, i) => ({
+    x: 0.15 + 0.7 * ((i * 0.618) % 1),
     r: 0.07 + 0.05 * ((i * 0.61) % 1),
     speed: 0.035 + 0.03 * ((i * 0.73) % 1),
     phase: i * 1.7,
     wobble: 0.05 + 0.05 * ((i * 0.29) % 1),
   }));
 
+  // Lava time only advances by the chosen speed, so changing speed never makes blobs jump.
+  let lavaT = 0, lastLavaTs = 0;
+
+  function blobPositions(t, aspect) {
+    const n = Math.min(MAX_BLOBS, settings.lavaCount);
+    const size = settings.lavaSize / 100;
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      const b = blobs[k];
+      let x, y, r = b.r * size * (1 + 0.15 * Math.sin(t * 0.4 + b.phase));
+      switch (settings.lavaStyle) {
+        case 'float': // drifts gently in every direction
+          x = 0.5 + 0.38 * Math.sin(t * b.speed * 1.3 + b.phase);
+          y = 0.5 + 0.42 * Math.sin(t * b.speed * 0.9 + b.phase * 1.7);
+          break;
+        case 'bubbles': { // rises from the bottom and starts over
+          const cycle = (t * b.speed * 0.8 + b.phase * 0.37) % 1.3;
+          y = 1.15 - cycle;
+          x = b.x + b.wobble * 0.6 * Math.sin(t * b.speed * 3 + b.phase);
+          r *= 0.6 + 0.5 * Math.min(1, Math.max(0, y));
+          break;
+        }
+        case 'orbit': { // circles the middle, merging and splitting
+          const a = t * b.speed * 1.5 + (k / n) * Math.PI * 2;
+          const R = 0.12 + 0.22 * (0.5 + 0.5 * Math.sin(t * b.speed * 0.7 + b.phase));
+          x = 0.5 + R * Math.cos(a);
+          y = 0.5 + (R * Math.sin(a)) / aspect;
+          break;
+        }
+        default: // classic: rises and sinks like a real lava lamp
+          x = b.x + b.wobble * Math.sin(t * b.speed * 2.3 + b.phase);
+          y = 0.5 - 0.46 * Math.sin(t * b.speed + b.phase);
+      }
+      out.push({ x, y, r2: r * r });
+    }
+    return out;
+  }
+
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-  function drawLava(t, rgb) {
+  function drawLava(ts, rgb) {
+    const dt = lastLavaTs ? Math.min(0.2, (ts - lastLavaTs) / 1000) : 0;
+    lastLavaTs = ts;
+    lavaT += dt * (settings.lavaSpeed / 100);
+    const t = lavaT + 40; // start mid-motion
     const d = img.data;
     const W = GRID_W, H = GRID_H;
     const aspect = H / W;
-    const pos = blobs.map((b) => ({
-      x: b.x + b.wobble * Math.sin(t * b.speed * 2.3 + b.phase),
-      y: 0.5 - 0.46 * Math.sin(t * b.speed + b.phase),
-      r2: Math.pow(b.r * (1 + 0.15 * Math.sin(t * 0.4 + b.phase)), 2),
-    }));
+    const pos = blobPositions(t, aspect);
+    const pools = settings.lavaStyle === 'classic' || settings.lavaStyle === 'bubbles';
+    const poolSize = Math.min(1.6, settings.lavaSize / 100);
     const [cr, cg, cb] = rgb;
     const [bgR, bgG, bgB] = backgroundRgb(rgb);
     let i = 0;
     for (let py = 0; py < H; py++) {
       const y = py / (H - 1);
       // Warm pools of wax resting at the bottom (and a little at the top).
-      const pool = Math.exp((y - 1) * 14) * 1.3 + Math.exp(-y * 22) * 0.5;
+      const pool = pools ? (Math.exp((y - 1) * 14) * 1.3 + (settings.lavaStyle === 'classic' ? Math.exp(-y * 22) * 0.5 : 0)) * poolSize : 0;
       const br = bgR, bgG2 = bgG, bb = bgB;
       for (let px = 0; px < W; px++) {
         const x = px / (W - 1);
@@ -204,7 +255,7 @@
 
     const rgb = hexToRgb(settings.color);
     let modeLevel = 1;
-    if (settings.mode === 'lava') drawLava(ts / 1000, rgb);
+    if (settings.mode === 'lava') drawLava(ts, rgb);
     else {
       drawSolid(rgb);
       if (settings.mode === 'breathe') modeLevel = 0.6 + 0.4 * (0.5 + 0.5 * Math.sin((ts / 1000) * (2 * Math.PI / 9)));
@@ -506,7 +557,12 @@
 
   function syncUI() {
     setChecked($('modeSeg'), 'data-mode', settings.mode);
-    $('bgGroup').hidden = settings.mode !== 'lava';
+    $('lavaGroup').hidden = settings.mode !== 'lava';
+    setChecked($('lavaPresetSeg'), 'data-preset', settings.lavaPreset);
+    setChecked($('lavaStyleSeg'), 'data-style', settings.lavaStyle);
+    [['lavaCount', ''], ['lavaSize', '%'], ['lavaSpeed', '%']].forEach(([k, unit]) => {
+      $(k).value = settings[k]; $(k + 'Out').textContent = settings[k] + unit;
+    });
     setChecked($('noiseSeg'), 'data-noise', settings.noise);
     setChecked($('timerSeg'), 'data-timer', settings.timer);
     setChecked($('fadeSeg'), 'data-fade', settings.fade);
@@ -549,6 +605,20 @@
     });
     $('swatches').addEventListener('click', (e) => {
       const c = e.target.dataset && e.target.dataset.color; if (c) setColor(c);
+    });
+    $('lavaPresetSeg').addEventListener('click', (e) => {
+      const v = e.target.dataset.preset; if (!v || !LAVA_PRESETS[v]) return;
+      Object.assign(settings, LAVA_PRESETS[v], { lavaPreset: v }); save(); syncUI();
+    });
+    $('lavaStyleSeg').addEventListener('click', (e) => {
+      const v = e.target.dataset.style; if (!v) return;
+      settings.lavaStyle = v; settings.lavaPreset = ''; save(); syncUI();
+    });
+    [['lavaCount', ''], ['lavaSize', '%'], ['lavaSpeed', '%']].forEach(([k, unit]) => {
+      $(k).addEventListener('input', (e) => {
+        settings[k] = Number(e.target.value); $(k + 'Out').textContent = settings[k] + unit;
+        settings.lavaPreset = ''; setChecked($('lavaPresetSeg'), 'data-preset', ''); save();
+      });
     });
     $('bgSwatches').addEventListener('click', (e) => {
       const c = e.target.dataset && e.target.dataset.bg; if (c) { settings.bg = c; save(); syncBackground(); }
