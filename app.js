@@ -152,6 +152,30 @@
     timerEnd = settings.timer > 0 ? Date.now() + settings.timer * 60000 : 0;
   }
 
+  // iOS paints the area behind the home bar (and Safari's toolbars) with the page's
+  // background color, not with our light layers. So we keep the page background set to
+  // the color currently showing along the bottom edge, which hides that black bar.
+  let lastEdge = '';
+  function paintEdges(rgb, level) {
+    let r = rgb[0], g = rgb[1], b = rgb[2];
+    if (settings.mode === 'lava' && img) {
+      const d = img.data, row = (GRID_H - 1) * GRID_W * 4;
+      r = g = b = 0;
+      for (let x = 0; x < GRID_W; x++) { r += d[row + x * 4]; g += d[row + x * 4 + 1]; b += d[row + x * 4 + 2]; }
+      r /= GRID_W; g /= GRID_W; b /= GRID_W;
+    }
+    const c = `rgb(${Math.round(r * level)},${Math.round(g * level)},${Math.round(b * level)})`;
+    if (c === lastEdge) return;
+    lastEdge = c;
+    document.documentElement.style.backgroundColor = c;
+    document.body.style.backgroundColor = c;
+  }
+  function resetEdges() {
+    lastEdge = '';
+    document.documentElement.style.backgroundColor = '#000';
+    document.body.style.backgroundColor = '#000';
+  }
+
   // ======================================================================
   // Main loop (about 30 fps is plenty for slow ambient motion)
   // ======================================================================
@@ -177,6 +201,7 @@
     const fade = fadeLevels(now);
     const level = (settings.brightness / 100) * fade.light * modeLevel;
     dim.style.opacity = (1 - level).toFixed(3);
+    paintEdges(rgb, level);
     audio.setLevel((settings.volume / 100) * fade.sound);
 
     if (!panel.classList.contains('hidden')) updateTimerStatus(now);
@@ -356,6 +381,7 @@
   function goToSleep() {
     sleeping = true;
     dim.style.opacity = '1';
+    resetEdges();
     audio.setLevel(0);
     audio.stop();
     setTimeout(() => { if (sleeping) audio.suspend(); }, 2000);
