@@ -1,7 +1,7 @@
 // Offline support: cache the app shell so it opens instantly, even with no signal.
 // Bump VERSION whenever you change a file so phones pick up the update.
-const VERSION = 'nightglow-v6';
-const FILES = ['./', 'index.html', 'styles.css?v=6', 'app.js?v=6', 'manifest.webmanifest',
+const VERSION = 'nightglow-v7';
+const FILES = ['./', 'index.html', 'styles.css?v=7', 'app.js?v=7', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
