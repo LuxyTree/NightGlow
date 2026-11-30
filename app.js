@@ -54,7 +54,8 @@
   let img = null;
 
   function resize() {
-    const aspect = window.innerHeight / Math.max(1, window.innerWidth);
+    // The canvas is drawn 108% wide and 120% tall (see styles.css), so match that shape.
+    const aspect = (window.innerHeight * 1.2) / Math.max(1, window.innerWidth * 1.08);
     GRID_H = Math.max(48, Math.round(GRID_W * aspect));
     canvas.width = GRID_W;
     canvas.height = GRID_H;

@@ -14,6 +14,7 @@
 html, body {
   margin: 0;
   height: 100%;
+  min-height: 100lvh;
   background: #000;
   color: var(--text);
   font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
@@ -24,18 +25,27 @@ html, body {
   user-select: none;
 }
 
+/* The light layers are deliberately oversized. In home-screen mode iOS can size the
+   "viewport" to stop above the home indicator, which left a black strip at the bottom.
+   Making the layers taller than the screen guarantees they reach every edge. */
 #scene {
   position: fixed;
-  inset: -4%;
-  width: 108%;
-  height: 108%;
+  top: -10vh;
+  left: -4vw;
+  width: 108vw;
+  height: 120vh;
+  height: 120lvh;
   display: block;
   filter: blur(6px);
 }
 
 #dim {
   position: fixed;
-  inset: 0;
+  top: -10vh;
+  left: 0;
+  width: 100vw;
+  height: 120vh;
+  height: 120lvh;
   background: #000;
   opacity: 1;
   pointer-events: none;
