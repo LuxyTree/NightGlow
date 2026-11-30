@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Nightglow</title>
+  <meta name="description" content="A calm night light for your phone: soft colors, lava-lamp glow, sleep timer and gentle background noise.">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Nightglow">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div id="dim" aria-hidden="true"></div>
+
+  <!-- Start screen: a tap is required before iOS allows sound and keeping the screen awake -->
+  <div id="start" class="overlay">
+    <div class="start-inner">
+      <div class="logo" aria-hidden="true"></div>
+      <h1>Nightglow</h1>
+      <p>A soft light and calm sound for falling asleep.</p>
+      <button id="startBtn" class="primary">Turn on</button>
+      <p id="installTip" class="tip" hidden>Tip: tap <strong>Share</strong> then <strong>Add to Home Screen</strong> to use it full screen like an app.</p>
+    </div>
+  </div>
+
+  <!-- Sleep screen, shown when the timer ends -->
+  <div id="sleep" class="overlay" hidden>
+    <p class="sleep-text">Goodnight. Tap to turn the light back on.</p>
+  </div>
+
+  <div id="hint" class="hint">Tap anywhere for controls</div>
+
+  <section id="panel" class="panel" aria-label="Controls" hidden>
+    <div class="grab" aria-hidden="true"></div>
+
+    <div class="group">
+      <div class="label-row"><h2>Light</h2><span id="wakeStatus" class="status"></span></div>
+      <div class="seg" id="modeSeg" role="radiogroup" aria-label="Effect">
+        <button data-mode="solid">Solid</button>
+        <button data-mode="lava">Lava</button>
+        <button data-mode="breathe">Breathe</button>
+        <button data-mode="candle">Candle</button>
+      </div>
+      <div class="swatches" id="swatches" role="radiogroup" aria-label="Color"></div>
+      <label class="slider">
+        <span>Brightness</span>
+        <input id="brightness" type="range" min="2" max="100" step="1">
+        <output id="brightnessOut"></output>
+      </label>
+    </div>
+
+    <div class="group">
+      <h2>Sound</h2>
+      <div class="seg wrap" id="noiseSeg" role="radiogroup" aria-label="Background sound">
+        <button data-noise="off">Off</button>
+        <button data-noise="rain">Rain</button>
+        <button data-noise="ocean">Ocean</button>
+        <button data-noise="fan">Fan</button>
+        <button data-noise="brown">Brown</button>
+        <button data-noise="pink">Pink</button>
+        <button data-noise="white">White</button>
+      </div>
+      <label class="slider">
+        <span>Volume</span>
+        <input id="volume" type="range" min="0" max="100" step="1">
+        <output id="volumeOut"></output>
+      </label>
+    </div>
+
+    <div class="group">
+      <div class="label-row"><h2>Sleep timer</h2><span id="timerStatus" class="status"></span></div>
+      <div class="seg" id="timerSeg" role="radiogroup" aria-label="Sleep timer">
+        <button data-timer="0">Off</button>
+        <button data-timer="15">15m</button>
+        <button data-timer="30">30m</button>
+        <button data-timer="60">1h</button>
+        <button data-timer="90">1.5h</button>
+        <button data-timer="120">2h</button>
+      </div>
+      <div class="sub">Fade out over</div>
+      <div class="seg" id="fadeSeg" role="radiogroup" aria-label="Fade length">
+        <button data-fade="30">30s</button>
+        <button data-fade="120">2m</button>
+        <button data-fade="300">5m</button>
+        <button data-fade="600">10m</button>
+      </div>
+    </div>
+
+    <button id="hideBtn" class="ghost">Hide controls</button>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
