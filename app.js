@@ -6,7 +6,7 @@
   'use strict';
 
   // ---------- Settings (saved on the device) ----------
-  const DEFAULTS = { mode: 'lava', color: '#ff8a3d', brightness: 60, noise: 'off', volume: 45, timer: 0, fade: 120 };
+  const DEFAULTS = { mode: 'lava', color: '#ff8a3d', brightness: 60, noise: 'off', volume: 45, timer: 0, fade: 120, fadeWhat: 'both' };
   const STORE_KEY = 'nightglow.settings.v1';
   const settings = { ...DEFAULTS, ...load() };
 
@@ -131,13 +131,20 @@
   // ======================================================================
   const easeInOut = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
 
-  function fadeMultiplier(now) {
+  // Returns how much of the light and of the sound to show right now (0 to 1 each).
+  function fadeLevels(now) {
     const fadeIn = easeInOut((now - fadeInStart) / FADE_IN_MS);
-    if (!timerEnd) return fadeIn;
-    const remaining = timerEnd - now;
-    const fadeMs = Math.min(settings.fade * 1000, settings.timer * 60000);
-    const fadeOut = remaining >= fadeMs ? 1 : easeInOut(remaining / fadeMs);
-    return Math.min(fadeIn, fadeOut);
+    let fadeOut = 1;
+    if (timerEnd && settings.fade > 0) {
+      const remaining = timerEnd - now;
+      const fadeMs = Math.min(settings.fade * 1000, settings.timer * 60000);
+      fadeOut = remaining >= fadeMs ? 1 : easeInOut(remaining / fadeMs);
+    }
+    const w = settings.fadeWhat;
+    return {
+      light: fadeIn * (w === 'sound' ? 1 : fadeOut),
+      sound: fadeIn * (w === 'light' ? 1 : fadeOut),
+    };
   }
 
   function startTimer() {
@@ -166,10 +173,10 @@
       if (settings.mode === 'candle') modeLevel = candleLevel(ts);
     }
 
-    const fade = fadeMultiplier(now);
-    const level = (settings.brightness / 100) * fade * modeLevel;
+    const fade = fadeLevels(now);
+    const level = (settings.brightness / 100) * fade.light * modeLevel;
     dim.style.opacity = (1 - level).toFixed(3);
-    audio.setLevel((settings.volume / 100) * fade);
+    audio.setLevel((settings.volume / 100) * fade.sound);
 
     if (!panel.classList.contains('hidden')) updateTimerStatus(now);
   }
@@ -411,11 +418,21 @@
       s.setAttribute('aria-checked', String(s.dataset.color.toLowerCase() === hex.toLowerCase())));
   }
 
+  function fadeNote() {
+    const len = { 30: '30 seconds', 120: '2 minutes', 300: '5 minutes', 600: '10 minutes' }[settings.fade];
+    const what = { both: 'The light and sound', light: 'The light', sound: 'The sound' }[settings.fadeWhat];
+    if (!settings.fade) return 'Both turn off right when the timer ends, with no fade.';
+    return `${what} will slowly fade over the last ${len}, then both turn off when the timer ends.`;
+  }
+
   function syncUI() {
     setChecked($('modeSeg'), 'data-mode', settings.mode);
     setChecked($('noiseSeg'), 'data-noise', settings.noise);
     setChecked($('timerSeg'), 'data-timer', settings.timer);
     setChecked($('fadeSeg'), 'data-fade', settings.fade);
+    setChecked($('fadeWhatSeg'), 'data-fadewhat', settings.fadeWhat);
+    $('fadeWhatSeg').classList.toggle('dim', settings.fade === 0);
+    $('fadeNote').textContent = fadeNote();
     $('brightness').value = settings.brightness; $('brightnessOut').textContent = settings.brightness + '%';
     $('volume').value = settings.volume; $('volumeOut').textContent = settings.volume + '%';
     setColor(settings.color);
@@ -442,8 +459,12 @@
       settings.timer = Number(v); save(); syncUI(); startTimer(); updateTimerStatus(Date.now());
     });
     $('fadeSeg').addEventListener('click', (e) => {
-      const v = e.target.dataset.fade; if (!v) return;
+      const v = e.target.dataset.fade; if (v === undefined) return;
       settings.fade = Number(v); save(); syncUI();
+    });
+    $('fadeWhatSeg').addEventListener('click', (e) => {
+      const v = e.target.dataset.fadewhat; if (!v) return;
+      settings.fadeWhat = v; save(); syncUI();
     });
     $('swatches').addEventListener('click', (e) => {
       const c = e.target.dataset && e.target.dataset.color; if (c) setColor(c);

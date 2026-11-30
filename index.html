@@ -84,13 +84,21 @@
         <button data-timer="90">1.5h</button>
         <button data-timer="120">2h</button>
       </div>
-      <div class="sub">Fade out over</div>
+      <div class="sub">Before the timer ends, slowly fade out</div>
+      <div class="seg" id="fadeWhatSeg" role="radiogroup" aria-label="What fades out">
+        <button data-fadewhat="both">Light &amp; sound</button>
+        <button data-fadewhat="light">Light</button>
+        <button data-fadewhat="sound">Sound</button>
+      </div>
+      <div class="sub">Fade length</div>
       <div class="seg" id="fadeSeg" role="radiogroup" aria-label="Fade length">
+        <button data-fade="0">No fade</button>
         <button data-fade="30">30s</button>
         <button data-fade="120">2m</button>
         <button data-fade="300">5m</button>
         <button data-fade="600">10m</button>
       </div>
+      <p class="note" id="fadeNote"></p>
     </div>
 
     <button id="hideBtn" class="ghost">Hide controls</button>
