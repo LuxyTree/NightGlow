@@ -405,7 +405,7 @@
     });
     const custom = document.createElement('label');
     custom.className = 'swatch custom'; custom.title = 'Custom color';
-    custom.innerHTML = '<input type="color" aria-label="Custom color">';
+    custom.innerHTML = '<input type="color" aria-label="Custom color"><span class="dot"></span>';
     wrap.appendChild(custom);
     const picker = custom.querySelector('input');
     picker.value = settings.color;
@@ -416,6 +416,13 @@
     settings.color = hex; save(); applyAccent();
     $('swatches').querySelectorAll('.swatch[data-color]').forEach((s) =>
       s.setAttribute('aria-checked', String(s.dataset.color.toLowerCase() === hex.toLowerCase())));
+    // If the color isn't one of the presets, show it on the custom swatch instead.
+    const isPreset = COLORS.some((c) => c.hex.toLowerCase() === hex.toLowerCase());
+    const custom = $('swatches').querySelector('.swatch.custom');
+    if (custom) {
+      custom.setAttribute('aria-checked', String(!isPreset));
+      custom.style.setProperty('--custom', hex);
+    }
   }
 
   function fadeNote() {

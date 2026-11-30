@@ -122,9 +122,18 @@ h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacin
 }
 .swatch[aria-checked="true"] { box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--text); }
 .swatch.custom {
-  background: conic-gradient(#ff4d4d, #ffb347, #fff07a, #4fe3b0, #3da9ff, #a98bff, #ff5e8a, #ff4d4d);
+  /* A soft white center hides the point where the conic gradient meets, which looked glitchy at small sizes. */
+  background:
+    radial-gradient(circle closest-side, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.55) 35%, rgba(255, 255, 255, 0) 75%),
+    conic-gradient(from 0deg, #ff4d4d, #ffb347, #fff07a, #4fe3b0, #3da9ff, #a98bff, #ff5e8a, #ff4d4d);
   overflow: hidden;
 }
+.swatch.custom .dot {
+  position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  border-radius: 50%; background: var(--custom, transparent);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9); opacity: 0; pointer-events: none;
+}
+.swatch.custom[aria-checked="true"] .dot { opacity: 1; }
 .swatch.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
 
 .slider { display: grid; grid-template-columns: 84px 1fr 44px; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
